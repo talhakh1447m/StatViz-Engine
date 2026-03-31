@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Statistical Engine</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial;
+  background: radial-gradient(circle at top, #0f172a, #020617);
+  color: white;
+}
+
+.math-bg {
+  position: fixed;
+  width: 100%;
+  height: 100%;
+  opacity: 0.05;
+  font-size: 60px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+
+.container { padding: 20px; }
+
+.card {
+  background: #1e293b;
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+input {
+  width: 100%;
+  padding: 10px;
+  margin: 10px 0;
+  border-radius: 8px;
+  border: none;
+}
+
+button {
+  padding: 10px;
+  margin: 5px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+td, th {
+  border: 1px solid #444;
+  padding: 6px;
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<div class="math-bg">
+∑ ∫ π x² σ Δ f(x) √
+</div>
+
+<div class="container">
+
+<h1>📊 Statistical Engine</h1>
+
+<div class="card">
+<input id="xInput" placeholder="Enter X values (1,2,3)">
+<input id="yInput" placeholder="Enter Y values (4,5,6)">
+<button onclick="calculate()">Calculate</button>
+<button onclick="sample()">Random Sample</button>
+<button onclick="resetAll()">Reset</button>
+</div>
+
+<div class="card">
+<h3>Spearman Result</h3>
+<p id="result"></p>
+</div>
+
+<div class="card">
+<h3>Spearman Table</h3>
+<table id="spearmanTable"></table>
+</div>
+
+<div class="card">
+<h3>Regression Equation</h3>
+<p id="regression"></p>
+</div>
+
+<div class="card">
+<h3>Predicted Values</h3>
+<table id="predictedTable"></table>
+</div>
+
+<div class="card">
+<h3>Graph</h3>
+<canvas id="chart"></canvas>
+</div>
+
+<div class="card">
+<h3>Theory</h3>
+<p><b>Spearman Rank Correlation:</b> Measures relationship between two variables.</p>
+<p>R = 1 - (6Σd² / n(n²-1))</p>
+<p><b>Parabolic Regression:</b> y = ax² + bx + c</p>
+</div>
+
+</div>
+
+<script>
+function parseData(input) {
+  return input.split(",").map(Number);
+}
+
+function rank(arr) {
+  return arr.map((v,i)=>({v,i}))
+    .sort((a,b)=>a.v-b.v)
+    .map((o,i)=>({...o,r:i+1}))
+    .sort((a,b)=>a.i-b.i)
+    .map(o=>o.r);
+}
+
+function sample() {
+  let x=[], y=[];
+  for(let i=0;i<6;i++){
+    x.push(Math.floor(Math.random()*20)+1);
+    y.push(Math.floor(Math.random()*20)+1);
+  }
+  xInput.value=x.join(",");
+  yInput.value=y.join(",");
+}
+
+function calculate(){
+  let x=parseData(xInput.value);
+  let y=parseData(yInput.value);
+
+  let rx=rank(x);
+  let ry=rank(y);
+
+  let d2=0;
+  let table="<tr><th>X</th><th>Y</th><th>Rx</th><th>Ry</th><th>d</th><th>d²</th></tr>";
+
+  for(let i=0;i<x.length;i++){
+    let d=rx[i]-ry[i];
+    let dsq=d*d;
+    d2+=dsq;
+
+    table+=`<tr>
+    <td>${x[i]}</td><td>${y[i]}</td>
+    <td>${rx[i]}</td><td>${ry[i]}</td>
+    <td>${d}</td><td>${dsq}</td></tr>`;
+  }
+
+  table+=`<tr><td colspan=5>Σd²</td><td>${d2}</td></tr>`;
+  spearmanTable.innerHTML=table;
+
+  let n=x.length;
+  let r=1-(6*d2)/(n*(n*n-1));
+  result.innerText="Spearman R = "+r.toFixed(3);
+
+  // Regression
+  let sumX=0,sumX2=0,sumX3=0,sumX4=0,sumY=0,sumXY=0,sumX2Y=0;
+
+  for(let i=0;i<n;i++){
+    sumX+=x[i];
+    sumX2+=x[i]**2;
+    sumX3+=x[i]**3;
+    sumX4+=x[i]**4;
+    sumY+=y[i];
+    sumXY+=x[i]*y[i];
+    sumX2Y+=x[i]**2*y[i];
+  }
+
+  function det(m){
+    return m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1])
+    -m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])
+    +m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]);
+  }
+
+  let A=[[sumX4,sumX3,sumX2],[sumX3,sumX2,sumX],[sumX2,sumX,n]];
+  let B=[sumX2Y,sumXY,sumY];
+
+  let A1=[[B[0],A[0][1],A[0][2]],[B[1],A[1][1],A[1][2]],[B[2],A[2][1],A[2][2]]];
+  let A2=[[A[0][0],B[0],A[0][2]],[A[1][0],B[1],A[1][2]],[A[2][0],B[2],A[2][2]]];
+  let A3=[[A[0][0],A[0][1],B[0]],[A[1][0],A[1][1],B[1]],[A[2][0],A[2][1],B[2]]];
+
+  let D=det(A);
+  let a=det(A1)/D;
+  let b=det(A2)/D;
+  let c=det(A3)/D;
+
+  regression.innerText=`y = ${a.toFixed(3)}x² + ${b.toFixed(3)}x + ${c.toFixed(3)}`;
+
+  // Predicted Table
+  let pTable="<tr><th>X</th><th>Actual Y</th><th>Predicted Y</th></tr>";
+  let points=[];
+
+  for(let i=0;i<n;i++){
+    let yPred=a*x[i]*x[i]+b*x[i]+c;
+    pTable+=`<tr><td>${x[i]}</td><td>${y[i]}</td><td>${yPred.toFixed(2)}</td></tr>`;
+    points.push({x:x[i],y:y[i]});
+  }
+
+  predictedTable.innerHTML=pTable;
+
+  drawChart(points,a,b,c);
+}
+
+let chart;
+
+function drawChart(points,a,b,c){
+  if(chart) chart.destroy();
+
+  let curve=[];
+  let minX=Math.min(...points.map(p=>p.x));
+  let maxX=Math.max(...points.map(p=>p.x));
+
+  for(let x=minX; x<=maxX; x+=0.1){
+    let y=a*x*x+b*x+c;
+    curve.push({x:x,y:y});
+  }
+
+  chart=new Chart(document.getElementById("chart"),{
+    type:"scatter",
+    data:{
+      datasets:[
+        {label:"Actual Data",data:points,pointRadius:5},
+        {type:"line",label:"Regression Curve",data:curve,tension:0.4}
+      ]
+    },
+    options:{
+      plugins:{
+        legend:{labels:{color:"white"}}
+      },
+      scales:{
+        x:{ticks:{color:"white"},title:{display:true,text:"X",color:"white"}},
+        y:{ticks:{color:"white"},title:{display:true,text:"Y",color:"white"}}
+      }
+    }
+  });
+}
+
+function resetAll(){
+  xInput.value="";
+  yInput.value="";
+  result.innerText="";
+  spearmanTable.innerHTML="";
+  predictedTable.innerHTML="";
+  regression.innerText="";
+  if(chart) chart.destroy();
+}
+</script>
+
+</body>
+</html>
